@@ -3,7 +3,7 @@
 # One image serves both the app and the demo; the Worker passes each instance its own environment.
 # Build from the repo root:  docker build --platform linux/amd64 -t reimburse-buddy .
 
-# ---- builder: Python environments and model downloads (only /app and /opt/models are kept) ----
+# ---- builder: Python environments and model downloads (only /app is kept) ----
 FROM --platform=linux/amd64 python:3.11-slim AS builder
 
 COPY --from=ghcr.io/astral-sh/uv:0.8 /uv /usr/local/bin/uv
@@ -12,19 +12,18 @@ COPY --from=ghcr.io/astral-sh/uv:0.8 /uv /usr/local/bin/uv
 ENV UV_PYTHON_PREFERENCE=only-system \
     UV_PYTHON_DOWNLOADS=never \
     UV_LINK_MODE=copy \
-    UV_COMPILE_BYTECODE=1 \
-    FASTEMBED_CACHE_PATH=/opt/models/fastembed
+    UV_COMPILE_BYTECODE=1
 
 WORKDIR /app
 
 # Dependencies first (cached while the lockfiles do not change). Same two environments as deploy/setup.sh:
-# root `--group rapidocr` (no dev group) and agent `--extra postgres`. The agent also gets `--extra embed`
-# (fastembed), so the model baked in below is really used by find_messages (setup.sh leaves it out).
+# root `--group rapidocr` and agent `--extra postgres`. No `--extra embed`: like the VPS, find_messages uses BM25
+# only, so the app behaves the same as before the move (ADR 0014).
 COPY pyproject.toml uv.lock README.md ./
 COPY agent/pyproject.toml agent/uv.lock ./agent/
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-install-project --group rapidocr \
- && uv --directory agent sync --frozen --extra postgres --extra embed
+ && uv --directory agent sync --frozen --extra postgres
 
 # Application code, then install the root project itself.
 COPY src ./src
@@ -33,16 +32,12 @@ COPY data ./data
 COPY agent ./agent
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --group rapidocr \
- && uv --directory agent sync --frozen --extra postgres --extra embed
+ && uv --directory agent sync --frozen --extra postgres
 
-# Models are downloaded once, here, into paths that stay in the image.
-# - fastembed: the pinned ONNX repo used by agent/reimburse_agent/retrieval.py, into FASTEMBED_CACHE_PATH.
-# - RapidOCR 3.x keeps its det/cls/rec ONNX models inside its own package directory (/app/.venv/.../rapidocr/models)
+# RapidOCR models are downloaded once, here, so a cold start reads them from the image.
+# RapidOCR 3.x keeps its det/cls/rec ONNX models inside its own package directory (/app/.venv/.../rapidocr/models)
 #   and downloads them on the first RapidOCR() call, so calling it once here bakes them into /app/.venv.
-RUN mkdir -p /opt/models/fastembed \
- && cd /app/agent \
- && /app/agent/.venv/bin/python -c "from reimburse_agent.retrieval import embedder; m = embedder(); assert m is not None, 'fastembed model did not load'; print('fastembed ok', len(list(m.embed(['halo dunia']))[0]))" \
- && /app/.venv/bin/python -c "import numpy as np; from rapidocr import RapidOCR; RapidOCR()(np.full((64, 256, 3), 255, np.uint8)); print('rapidocr models ok')"
+RUN /app/.venv/bin/python -c "import numpy as np; from rapidocr import RapidOCR; RapidOCR()(np.full((64, 256, 3), 255, np.uint8)); print('rapidocr models ok')"
 
 # ---- runtime ----
 FROM --platform=linux/amd64 python:3.11-slim
@@ -59,7 +54,6 @@ RUN useradd --system --uid 10001 --home-dir /tmp/reimburse/home --no-create-home
 
 # Code, virtualenvs and models stay root-owned and read-only for the service user.
 COPY --from=builder /app /app
-COPY --from=builder /opt/models /opt/models
 
 # The only writable place is /tmp/reimburse. The container disk is ephemeral: durable state lives in Neon.
 RUN install -d -o reimburse -g reimburse -m 750 \
@@ -71,7 +65,6 @@ ENV HOME=/tmp/reimburse/home \
     UV_NO_SYNC=1 \
     UV_PYTHON_PREFERENCE=only-system \
     UV_PYTHON_DOWNLOADS=never \
-    FASTEMBED_CACHE_PATH=/opt/models/fastembed \
     REIMBURSE_PLAN_STORE=/tmp/reimburse/plans \
     REIMBURSE_WEB_UPLOADS=/tmp/reimburse/uploads \
     REIMBURSE_AGENT_LOG_DIR=/tmp/reimburse/agent-runs \

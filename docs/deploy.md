@@ -194,5 +194,85 @@ sudo userdel reimburse
 
 ## Not included
 
-Docker images, CI deploys, monitoring beyond `/healthz` and `journalctl`, automatic backups (Neon keeps history)
-and a scheduled Reset demo.
+Monitoring beyond `/healthz` and `journalctl`, automatic backups (Neon keeps history) and a scheduled Reset demo.
+Docker images and a CI deploy exist only for Cloudflare Containers (next section).
+
+# Deploying on Cloudflare Containers (ADR 0014)
+
+The same two instances, run as two singleton containers behind one Worker
+([ADR 0014](adr/0014-deploy-on-cloudflare-containers.md), [spec](specs/deploy-cloudflare-containers.md)). Files:
+`Dockerfile`, `.dockerignore`, `deploy/cloudflare/` (Worker and `wrangler.jsonc`) and
+`.github/workflows/deploy-cloudflare.yml`. The VPS sections above stay valid until the VPS is retired.
+
+## C1. Account and DNS (one time)
+
+1. Cloudflare account on the **Workers Paid** plan (Containers are not available on Free).
+2. Add the zone `reimbursebuddy.my.id` to Cloudflare and change the nameservers at the registrar to the two that
+   Cloudflare gives. Before the switch, copy every existing DNS record (including those of other projects) into
+   the Cloudflare zone, so nothing else breaks. Keep the A records to the VPS for now.
+3. Create an API token with *Workers Scripts: Edit*, *Containers: Edit*, *Workers Routes: Edit* and
+   *Zone: DNS: Edit* on this zone. Store it in GitHub as repository secret `CLOUDFLARE_API_TOKEN`, and the account
+   id as `CLOUDFLARE_ACCOUNT_ID`.
+
+## C2. Databases
+
+Both Neon branches already exist (section 3). The demo now writes its LLM spend to Postgres too, so check that
+**migration 005 (`llm_spend`) is applied on the demo branch**, as the owner role. Nothing else changes.
+
+## C3. Secrets (one time, and when a value changes)
+
+Every value reaches a container from a Worker value named `APP_<NAME>` (app) or `DEMO_<NAME>` (demo); the prefix
+is stripped and the demo never sees an `APP_` value. Plain values are in `deploy/cloudflare/wrangler.jsonc`
+`vars`; the full list of names is at the top of `deploy/cloudflare/src/index.ts`. Set the secrets from
+`deploy/cloudflare` (each command asks for the value; never paste it into a file):
+
+```bash
+npm ci
+for p in APP DEMO; do
+  for n in REIMBURSE_AUDIT_DATABASE_URL REIMBURSE_DEMO_SESSION_KEY REIMBURSE_AGENT_API_KEY \
+           LLM_DAILY_BUDGET_USD LLM_PRICE_INPUT_MISS_PER_MTOK LLM_PRICE_INPUT_HIT_PER_MTOK LLM_PRICE_OUTPUT_PER_MTOK; do
+    npx wrangler secret put "${p}_${n}"
+  done
+done
+```
+
+Use the same values as `/etc/reimburse-buddy/{app,demo}.env` on the VPS: production branch and its own session
+key for `APP_`, demo branch and another key for `DEMO_`. Optional: `<P>_REIMBURSE_AUTH_DATABASE_URL`,
+`<P>_REIMBURSE_STATE_DATABASE_URL`, `<P>_VISION_API_KEY`; optional plain values such as
+`<P>_REIMBURSE_AGENT_MAX_TOKENS` go in `vars`.
+
+## C4. Deploy
+
+GitHub → Actions → **Deploy to Cloudflare** → *Run workflow*. It builds the image (Docker on the runner), pushes it
+and deploys the Worker with both containers. The first build takes longest.
+
+- A deploy restarts both containers. **Agent runs in progress are lost**: deploy outside reviewing hours.
+- If a migration comes with the release, apply it to both Neon branches before running the workflow.
+
+## C5. Checks after deploy
+
+The Worker answers only on the two custom domains, so these checks run right after cutover (C6). Logs:
+`npx wrangler tail` in `deploy/cloudflare`. On each host:
+
+- `curl -fsS https://reimbursebuddy.my.id/healthz` and `https://demo.reimbursebuddy.my.id/healthz` answer `ok`;
+- the browser checks of section 5 (login card / profile picker and banner, one upload, one agent investigation);
+- **restart test**: run the workflow again (or wait 45 minutes idle), then: the uploaded file still opens, the
+  claim and plan are still there, and the demo's spent LLM budget for today is unchanged;
+- measure the **cold start** (first request after 45 minutes idle) and write the number here: _not measured yet_.
+
+A container that refuses to start (for example `APP_ENV=prod` without a budget) shows its reason in
+`npx wrangler tail` or the Workers observability logs; the Worker answers 503 meanwhile.
+
+## C6. Cutover and rollback
+
+1. When C1–C3 are done, delete the A records of `reimbursebuddy.my.id` and `demo.reimbursebuddy.my.id` in the
+   Cloudflare zone (a custom domain cannot be attached while a record for the same name exists), then run the
+   workflow (C4). It attaches both hostnames to the Worker. Expect a few minutes of downtime between the two steps.
+2. Run the checks in C5. If one fails, roll back (step 4) and fix it before trying again.
+3. Stop (do not remove) the VPS services: `sudo systemctl stop reimburse-app reimburse-demo`. Keep the VPS for one
+   week.
+4. **Rollback**: remove the two custom domains from the Worker in the dashboard, put the A records back to the VPS
+   IP, and `sudo systemctl start reimburse-app reimburse-demo`.
+
+Cost note: Workers Paid is $5/month; a `standard-1` container costs roughly $27/month if it never sleeps, much
+less if it sleeps most of the day.

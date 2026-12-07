@@ -28,5 +28,21 @@ details of a feature live in `docs/specs/`.
   Cloudflare Containers behind one Worker, durable state in Neon only.
 - `docs/specs/deploy-cloudflare-containers.md`: work items, checks and done criteria for that move.
 - This `CHANGELOG.md`, with a summary of the history before it from git.
+- `Dockerfile` and `.dockerignore`: one linux/amd64 image for both instances, two uv environments as on the VPS,
+  RapidOCR models baked in at build time, non-root user, writable paths only under `/tmp/reimburse/`.
+- `deploy/cloudflare/`: Worker that routes by hostname to `AppContainer` / `DemoContainer` (singletons,
+  `standard-1`, sleep after 45 minutes); each gets only its own `APP_` / `DEMO_` values.
+- `.github/workflows/deploy-cloudflare.yml`: manual deploy (build image, type check, `wrangler deploy`).
+- `docs/deploy.md`: "Deploying on Cloudflare Containers" (account and DNS, secrets, deploy, checks, cutover,
+  rollback).
+- `tests/test_web_spend_backend.py`: which spend ledger backend is chosen.
 
-ADR 0014 accepted on 2026-12-07; implementation follows on the same branch.
+### Changed
+
+- `spend.ledger()` uses the Postgres ledger whenever `REIMBURSE_AUDIT_DATABASE_URL` is set, not only with
+  `APP_ENV=prod`. The demo's daily LLM budget now survives a restart. The demo Neon branch needs migration 005.
+
+### Not verified yet
+
+- The Docker image has not been built (no Docker on the development machine); the first workflow run is its
+  first build. Nothing is deployed; the VPS is still live.

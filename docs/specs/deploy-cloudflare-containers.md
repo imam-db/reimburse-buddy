@@ -31,8 +31,8 @@ from agent runs that are in progress at that moment.
 - `Dockerfile` and `.dockerignore` at the repo root:
   - base `python:3.11-slim` (or `ghcr.io/astral-sh/uv` with Python 3.11), `--platform=linux/amd64`;
   - `uv sync --frozen --group rapidocr` (root) and `uv --directory agent sync --frozen --extra postgres`;
-  - a build step that loads the fastembed model and RapidOCR models once, into a cache path baked into the image
-    (`FASTEMBED_CACHE_PATH`, RapidOCR's model directory);
+  - a build step that loads the RapidOCR models once, so they are baked into the image (no fastembed: the agent
+    keeps BM25-only search, as on the VPS);
   - non-root user; writable directories only under `/tmp/reimburse/`;
   - `ENV REIMBURSE_PLAN_STORE=/tmp/reimburse/plans REIMBURSE_WEB_UPLOADS=/tmp/reimburse/uploads
     REIMBURSE_AGENT_LOG_DIR=/tmp/reimburse/agent-runs UV_NO_SYNC=1`;
