@@ -376,7 +376,11 @@ def ledger_path() -> Path:
 
 
 def ledger() -> Ledger | None:
-    """The process ledger, or None when the cap is not configured (dev, tests)."""
+    """The process ledger, or None when the cap is not configured (dev, tests).
+
+    Postgres whenever REIMBURSE_AUDIT_DATABASE_URL is set, whatever APP_ENV is (the demo deploy runs
+    non-prod against a Neon branch and its spend must survive container restarts). The JSONL file is
+    used only when there is no DSN."""
     cap = budget()
     if cap is None or prices() is None:
         return None
@@ -384,7 +388,7 @@ def ledger() -> Ledger | None:
     key = (str(ledger_path()), dsn or "", str(cap))
     with _STATE_LOCK:
         if _STATE.get("key") != key:
-            _STATE["ledger"] = (PostgresSpendLedger(dsn, cap) if dsn and is_production()
+            _STATE["ledger"] = (PostgresSpendLedger(dsn, cap) if dsn
                                 else JsonlSpendLedger(ledger_path(), cap))
             _STATE["key"] = key
         return _STATE["ledger"]
