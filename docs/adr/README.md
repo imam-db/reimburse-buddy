@@ -22,7 +22,8 @@ Status: `Proposed` (written, not yet agreed) → `Accepted` (agreed, work may st
 | [0011](0011-agent-sees-web-claims.md) | The agent investigation sees the claim as the web app sees it | Accepted |
 | [0012](0012-demo-profiles.md) | "Pilih profil demo": one-click sign-in in the demo environment only | Accepted |
 | [0013](0013-deploy-app-and-demo.md) | Deploy: the app and the demo side by side, linked by "Coba demo" | Accepted |
-| [0014](0014-deploy-on-cloudflare-containers.md) | Deploy: the app and the demo on Cloudflare Containers | Accepted |
+| [0014](0014-deploy-on-cloudflare-containers.md) | Deploy: the app and the demo on Cloudflare Containers | Accepted (demo part changed by 0015) |
+| [0015](0015-remove-demo-instance.md) | Remove the demo instance from the Cloudflare deploy | Accepted |
 
 ## Template
 
