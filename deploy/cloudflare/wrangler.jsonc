@@ -1,0 +1,73 @@
+// Reimburse Buddy on Cloudflare Containers (ADR 0014, docs/specs/deploy-cloudflare-containers.md).
+// One Worker, two singleton containers built from the same image (the Dockerfile at the repo root).
+// Secrets are NOT in this file: set them once with `wrangler secret put` (names listed in src/index.ts and
+// docs/deploy.md). Only non-secret values live in "vars" below. APP_* goes to the app, DEMO_* to the demo.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "reimburse-buddy",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+
+  // Both hostnames must belong to a zone in this Cloudflare account.
+  "routes": [
+    { "pattern": "reimbursebuddy.my.id", "custom_domain": true },
+    { "pattern": "demo.reimbursebuddy.my.id", "custom_domain": true }
+  ],
+
+  "containers": [
+    {
+      "class_name": "AppContainer",
+      "image": "../../Dockerfile",
+      "image_build_context": "../..",
+      "instance_type": "standard-1",
+      "max_instances": 1
+    },
+    {
+      "class_name": "DemoContainer",
+      "image": "../../Dockerfile",
+      "image_build_context": "../..",
+      "instance_type": "standard-1",
+      "max_instances": 1
+    }
+  ],
+
+  "durable_objects": {
+    "bindings": [
+      { "name": "APP_CONTAINER", "class_name": "AppContainer" },
+      { "name": "DEMO_CONTAINER", "class_name": "DemoContainer" }
+    ]
+  },
+
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["AppContainer", "DemoContainer"] }
+  ],
+
+  "vars": {
+    // --- app (reimbursebuddy.my.id), from deploy/env.app.example ---
+    "APP_APP_ENV": "prod",
+    "APP_REIMBURSE_PLAN_BACKEND": "postgres",
+    "APP_REIMBURSE_DEMO_URL": "https://demo.reimbursebuddy.my.id",
+    "APP_REIMBURSE_AGENT_MODEL": "deepseek-flash",
+    "APP_REIMBURSE_AGENT_BASE_URL": "https://api.deepseek.com",
+    "APP_REIMBURSE_EXTRACTOR": "rapidocr",
+    "APP_EMPLOYEE_QA": "1",
+
+    // --- demo (demo.reimbursebuddy.my.id), from deploy/env.demo.example ---
+    // APP_ENV stays unset for the demo: the profile picker is refused in production (ADR 0012).
+    "DEMO_REIMBURSE_DEMO_PROFILES": "1",
+    "DEMO_REIMBURSE_PLAN_BACKEND": "postgres",
+    "DEMO_REIMBURSE_AGENT_MODEL": "deepseek-flash",
+    "DEMO_REIMBURSE_AGENT_BASE_URL": "https://api.deepseek.com",
+    "DEMO_REIMBURSE_EXTRACTOR": "rapidocr",
+    "DEMO_EMPLOYEE_QA": "1"
+  }
+
+  // Secrets, set with `npx wrangler secret put NAME` (never committed):
+  //   APP_REIMBURSE_AUDIT_DATABASE_URL, APP_REIMBURSE_DEMO_SESSION_KEY, APP_REIMBURSE_AGENT_API_KEY,
+  //   APP_LLM_DAILY_BUDGET_USD, APP_LLM_PRICE_INPUT_MISS_PER_MTOK, APP_LLM_PRICE_INPUT_HIT_PER_MTOK,
+  //   APP_LLM_PRICE_OUTPUT_PER_MTOK
+  //   and the same set with the DEMO_ prefix (different values: the demo has its own Neon branch, key and budget).
+  // Optional secrets: <PREFIX>_REIMBURSE_AUTH_DATABASE_URL, <PREFIX>_REIMBURSE_STATE_DATABASE_URL,
+  //   <PREFIX>_VISION_API_KEY.
+}

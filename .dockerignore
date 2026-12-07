@@ -1,0 +1,29 @@
+# Keep the build context small and free of secrets.
+.git
+.github
+.claude
+.commandcode
+.venv
+**/.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.neon
+.env
+.env*
+**/.env*
+uploads
+**/uploads
+recordings
+node_modules
+**/node_modules
+# Not used at runtime
+tests
+agent/tests
+agent/eval
+docs
+demo
+skills
+deploy
+Dockerfile
+.dockerignore
