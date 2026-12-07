@@ -5,7 +5,8 @@ details of a feature live in `docs/specs/`.
 
 | Date | PR | Change | Spec / ADR |
 |---|---|---|---|
-| 2026-12-07 | – | Deploy on Cloudflare Containers (ADR 0014) | [spec](docs/specs/deploy-cloudflare-containers.md), [ADR 0014](docs/adr/0014-deploy-on-cloudflare-containers.md) |
+| 2026-12-07 | – | Remove the demo instance from the Cloudflare deploy | [ADR 0015](docs/adr/0015-remove-demo-instance.md) |
+| 2026-12-07 | #73 | Deploy on Cloudflare Containers (ADR 0014) | [spec](docs/specs/deploy-cloudflare-containers.md), [ADR 0014](docs/adr/0014-deploy-on-cloudflare-containers.md) |
 | 2026-11-07 | #71 | Durable logout: `revoked_sessions` table (migration 009) | |
 | 2026-11-07 | #70 | Upload quotas and expiry of unsubmitted drafts | |
 | 2026-11-07 | #69 | Agent writes bound to the investigated claim | |
@@ -20,7 +21,24 @@ details of a feature live in `docs/specs/`.
 | 2026-10-27 | #13–#30 | Version B: LangGraph agent, audit log, injection detection, plan confirmation, employee Q&A | |
 | 2026-10-24 | #1–#12 | Version A: rule engine, MCP tools, claim-auditor skill; web simulation with OCR upload | |
 
-## 2026-12-07: deploy on Cloudflare Containers
+## 2026-12-07: remove the demo instance (ADR 0015)
+
+### Removed
+
+- `deploy/cloudflare/`: `DemoContainer`, the `demo.reimbursebuddy.my.id` route and all `DEMO_*` values. Migration
+  tag `v2` deletes the Durable Object class.
+- `APP_REIMBURSE_DEMO_URL`: the login card no longer shows "Coba demo".
+
+### Changed
+
+- `docs/deploy.md`, Cloudflare section: app only; notes on the provisioning wait and the local DNS cache; secrets
+  piped from the VPS instead of pasted (a pasted value broke the first start); measured cold start (about 20 s).
+
+### Kept
+
+- The profile-picker code (ADR 0012), `deploy/env.demo.example`, the demo systemd unit and the Neon `demo` branch.
+
+## 2026-12-07: deploy on Cloudflare Containers (#73)
 
 ### Added
 
