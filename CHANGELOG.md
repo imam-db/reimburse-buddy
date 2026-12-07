@@ -1,0 +1,32 @@
+# Changelog
+
+What changed, newest first. Why a large decision was taken lives in [docs/adr/](docs/adr/README.md); technical
+details of a feature live in `docs/specs/`.
+
+| Date | PR | Change | Spec / ADR |
+|---|---|---|---|
+| 2026-12-07 | – | Deploy on Cloudflare Containers (ADR 0014) | [spec](docs/specs/deploy-cloudflare-containers.md), [ADR 0014](docs/adr/0014-deploy-on-cloudflare-containers.md) |
+| 2026-11-07 | #71 | Durable logout: `revoked_sessions` table (migration 009) | |
+| 2026-11-07 | #70 | Upload quotas and expiry of unsubmitted drafts | |
+| 2026-11-07 | #69 | Agent writes bound to the investigated claim | |
+| 2026-11-07 | #66–#68 | Security hardening (login throttle, session key strength, upload bounds); `setup.sh` fixes | |
+| 2026-11-07 | #65 | Deploy the app and the demo side by side | [ADR 0013](docs/adr/0013-deploy-app-and-demo.md) |
+| 2026-11-06 | #56–#64 | Demo profile picker, demo recorder, demo fixes, architecture diagram | [ADR 0012](docs/adr/0012-demo-profiles.md) |
+| 2026-11-04 | #53–#55 | The agent sees the web's claim state; demo script | [ADR 0011](docs/adr/0011-agent-sees-web-claims.md) |
+| 2026-11-04 | #51–#52 | Claim state survives a restart in Neon | [ADR 0010](docs/adr/0010-claim-state-in-neon.md) |
+| 2026-11-02 | #50 | End-to-end demo fixes | [ADR 0009](docs/adr/0009-end-to-end-demo-fixes.md) |
+| 2026-10-29 | #41–#49 | Employee Q&A, UI/UX design layer, new claim flow, employee claim pages, CI with Tesseract | ADR [0005](docs/adr/0005-employee-qa-improvements.md)–[0008](docs/adr/0008-employee-claim-pages.md) |
+| 2026-10-28 | #32–#40 | Three roles, email + password login, manager approval requests, plan store in Postgres, daily LLM budget | ADR [0001](docs/adr/0001-three-roles.md)–[0004](docs/adr/0004-seeding-employee-accounts.md) |
+| 2026-10-27 | #13–#30 | Version B: LangGraph agent, audit log, injection detection, plan confirmation, employee Q&A | |
+| 2026-10-24 | #1–#12 | Version A: rule engine, MCP tools, claim-auditor skill; web simulation with OCR upload | |
+
+## 2026-12-07: deploy on Cloudflare Containers
+
+### Added
+
+- `docs/adr/0014-deploy-on-cloudflare-containers.md` (Accepted): run the app and the demo as two singleton
+  Cloudflare Containers behind one Worker, durable state in Neon only.
+- `docs/specs/deploy-cloudflare-containers.md`: work items, checks and done criteria for that move.
+- This `CHANGELOG.md`, with a summary of the history before it from git.
+
+ADR 0014 accepted on 2026-12-07; implementation follows on the same branch.
