@@ -238,8 +238,7 @@ line break makes the production startup check fail and the container exit, so th
 value straight from the VPS avoids that; run it yourself, the values are never shown (PowerShell):
 
 ```powershell
-foreach ($n in "REIMBURSE_AUDIT_DATABASE_URL","REIMBURSE_DEMO_SESSION_KEY","REIMBURSE_AGENT_API_KEY","LLM_DAILY_BUDGET_USD","LLM_PRICE_INPUT_MISS_PER_MTOK","LLM_PRICE_INPUT_HIT_PER_MTOK","LLM_PRICE_OUTPUT_PER_MTOK") { ssh -i $HOME\.ssheimbursebuddy ubuntu@43.173.51.19 "sudo grep -m1 '^$n=' /etc/reimburse-buddy/app.env | cut -d= -f2- | tr -d '
-'" | npx wrangler secret put "APP_$n" }
+foreach ($n in "REIMBURSE_AUDIT_DATABASE_URL","REIMBURSE_DEMO_SESSION_KEY","REIMBURSE_AGENT_API_KEY","LLM_DAILY_BUDGET_USD","LLM_PRICE_INPUT_MISS_PER_MTOK","LLM_PRICE_INPUT_HIT_PER_MTOK","LLM_PRICE_OUTPUT_PER_MTOK") { ssh -i $HOME\.ssh\reimbursebuddy ubuntu@43.173.51.19 "sudo grep -m1 '^$n=' /etc/reimburse-buddy/app.env | cut -d= -f2- | tr -d '\r\n'" | npx wrangler secret put "APP_$n" }
 ```
 
 Optional: `APP_REIMBURSE_AUTH_DATABASE_URL`,
