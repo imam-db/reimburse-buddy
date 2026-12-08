@@ -248,11 +248,20 @@ Optional: `APP_REIMBURSE_AUTH_DATABASE_URL`,
 ## C4. Deploy
 
 GitHub → Actions → **Deploy to Cloudflare** → *Run workflow*. It first runs the root and agent test suites; only if both
-pass does it build the image (Docker on the runner), push it and deploy the Worker with the container. The last step
-requests `https://reimbursebuddy.my.id/healthz` every 15 seconds for up to 6 minutes and fails the job unless it
-answers `ok`. The first build takes longest. After a deploy with a new image the
-container shows **provisioning** in `npx wrangler containers list` for a few minutes, and the Worker answers 503
-until it is ready (the workflow's verify step waits for that).
+pass does it build the image (Docker on the runner), push it and deploy the Worker with the container. The first
+build takes longest.
+
+After a deploy with a new image the container application shows **provisioning** in `npx wrangler containers list`
+for a few minutes, and meanwhile the **old** container can still answer. The last step therefore checks the new
+image, not just any answer:
+
+1. it waits (up to 15 minutes) until the application's version is higher than before the deploy and its state is no
+   longer `provisioning` (with no new image, after 3 minutes);
+2. it then requests `https://reimbursebuddy.my.id/healthz` every 15 seconds for up to 6 minutes and passes only when
+   the answer is `ok` **and** the running instance `main` is on that latest version.
+
+The JSON from `wrangler containers list|instances --json` is read by `deploy/cloudflare/deploy-json.js` (no `jq`
+needed, so the step can also be run locally).
 
 - A deploy restarts the container. **Agent runs in progress are lost**: deploy outside reviewing hours.
 - If a migration comes with the release, apply it to the production branch before running the workflow.
