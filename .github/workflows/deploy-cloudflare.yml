@@ -1,6 +1,7 @@
 name: Deploy to Cloudflare
 
-# Manual only (ADR 0014). Builds the Docker image from the repo root and deploys the Worker and both containers.
+# Manual only (ADR 0014). Runs the tests, builds the Docker image from the repo root, deploys the Worker and the
+# container, then waits for /healthz to answer ok (docs/specs/cloudflare-hardening.md).
 # Repository secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID. The app's own secrets are set once with
 # `wrangler secret put` (docs/deploy.md), not in GitHub.
 on:
@@ -14,8 +15,56 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  test-root:
+    name: Root and web tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Tesseract, Indonesian language data, and poppler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-ind poppler-utils
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.11"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Install dependencies
+        run: uv sync --group dev --group rapidocr
+
+      - name: Run root test suite
+        run: uv run pytest -q tests -ra
+
+  test-agent:
+    name: Agent tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.11"
+          enable-cache: true
+          cache-dependency-glob: agent/uv.lock
+
+      - name: Install agent dependencies
+        working-directory: agent
+        run: uv sync
+
+      - name: Run agent test suite
+        working-directory: agent
+        run: uv run pytest -q -ra
+
   deploy:
-    name: Deploy Worker and containers
+    name: Deploy Worker and container
+    needs: [test-root, test-agent]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     defaults:
@@ -41,3 +90,21 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Verify the app answers
+        # A new image stays in "provisioning" for a few minutes and the Worker answers 503 meanwhile.
+        working-directory: .
+        shell: bash
+        run: |
+          status=000
+          for i in $(seq 1 24); do
+            body=$(curl -sS --max-time 30 -o /tmp/healthz.txt -w "%{http_code}" https://reimbursebuddy.my.id/healthz) && status=$body || status=000
+            if [ "$status" = "200" ] && [ "$(tr -d '[:space:]' < /tmp/healthz.txt)" = "ok" ]; then
+              echo "healthz ok (try $i)"
+              exit 0
+            fi
+            echo "try $i: HTTP $status, not ready yet"
+            sleep 15
+          done
+          echo "healthz did not answer ok within 6 minutes (last HTTP status: $status)"
+          exit 1

@@ -43,7 +43,10 @@
     "APP_REIMBURSE_AGENT_MODEL": "deepseek-flash",
     "APP_REIMBURSE_AGENT_BASE_URL": "https://api.deepseek.com",
     "APP_REIMBURSE_EXTRACTOR": "rapidocr",
-    "APP_EMPLOYEE_QA": "1"
+    "APP_EMPLOYEE_QA": "1",
+    // ADR 0016: the app takes the visitor address from CF-Connecting-IP for its login throttle. Safe ONLY because
+    // the container is reachable only through this Worker, which sets that header itself.
+    "APP_REIMBURSE_TRUST_CF_CONNECTING_IP": "1"
   }
 
   // Secrets, set with `npx wrangler secret put NAME` (never committed):

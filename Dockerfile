@@ -17,12 +17,12 @@ ENV UV_PYTHON_PREFERENCE=only-system \
 WORKDIR /app
 
 # Dependencies first (cached while the lockfiles do not change). Same two environments as deploy/setup.sh:
-# root `--group rapidocr` and agent `--extra postgres`. No `--extra embed`: like the VPS, find_messages uses BM25
+# root `--no-dev --group web --group ocr --group rapidocr` (no test tools) and agent `--extra postgres`. No `--extra embed`: like the VPS, find_messages uses BM25
 # only, so the app behaves the same as before the move (ADR 0014).
 COPY pyproject.toml uv.lock README.md ./
 COPY agent/pyproject.toml agent/uv.lock ./agent/
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-install-project --group rapidocr \
+    uv sync --frozen --no-install-project --no-dev --group web --group ocr --group rapidocr \
  && uv --directory agent sync --frozen --extra postgres
 
 # Application code, then install the root project itself.
@@ -31,7 +31,7 @@ COPY web ./web
 COPY data ./data
 COPY agent ./agent
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --group rapidocr \
+    uv sync --frozen --no-dev --group web --group ocr --group rapidocr \
  && uv --directory agent sync --frozen --extra postgres
 
 # RapidOCR models are downloaded once, here, so a cold start reads them from the image.
@@ -43,8 +43,10 @@ RUN /app/.venv/bin/python -c "import numpy as np; from rapidocr import RapidOCR;
 FROM --platform=linux/amd64 python:3.11-slim
 
 # libgl1 and libglib2.0-0: OpenCV, which RapidOCR pulls in (same as deploy/setup.sh).
+# poppler-utils: pdftotext, so PDF uploads with a text layer can be read (TesseractExtractor.extract tries it first).
+# Tesseract itself stays out of the image, so scanned PDFs are still not readable.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 \
+ && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 poppler-utils \
  && rm -rf /var/lib/apt/lists/*
 
 # uv must be on PATH: web/reimburse_web/agent_bridge.py starts the agent as `uv --directory agent run ...`.
@@ -75,4 +77,4 @@ USER reimburse
 EXPOSE 8080
 
 # Exec form: uv replaces itself with uvicorn, which handles SIGTERM (graceful stop when the container sleeps).
-CMD ["uv", "run", "--frozen", "--group", "rapidocr", "uvicorn", "--app-dir", "web", "reimburse_web.app:app", "--host", "0.0.0.0", "--port", "8080"]
+CMD ["uv", "run", "--frozen", "--no-dev", "--group", "web", "--group", "ocr", "--group", "rapidocr", "uvicorn", "--app-dir", "web", "reimburse_web.app:app", "--host", "0.0.0.0", "--port", "8080"]
