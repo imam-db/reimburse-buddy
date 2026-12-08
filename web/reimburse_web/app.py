@@ -29,7 +29,7 @@ from urllib.parse import quote
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -148,6 +148,23 @@ async def require_demo_login(request: Request, call_next):
             auth.reset_current(token)
     finally:
         CURRENT_PATH.reset(path_token)
+
+
+# FastAPI routes declared with @app.get answer HEAD with 405, which makes uptime monitors (that probe with HEAD) report
+# a healthy site as down. Answer HEAD as the same GET, with the GET's status and headers and no body. Registered after
+# the login gate, so the gate sees a GET (it already treats GET and HEAD alike), and before the security headers, so
+# those still wrap it. Routes that take no GET (POST-only) keep answering 405.
+@app.middleware("http")
+async def head_as_get(request: Request, call_next):
+    if request.method != "HEAD":
+        return await call_next(request)
+    request.scope["method"] = "GET"
+    response = await call_next(request)
+    async for _ in response.body_iterator:  # run the GET to the end, then drop its body
+        pass
+    head = Response(status_code=response.status_code)
+    head.raw_headers = list(response.raw_headers)  # every header as sent for GET, repeated ones (Set-Cookie) included
+    return head
 
 
 # Registered after the login gate on purpose: Starlette runs the last registered middleware first, so this one is

@@ -5,8 +5,9 @@ details of a feature live in `docs/specs/`.
 
 | Date | PR | Change | Spec / ADR |
 |---|---|---|---|
-| 2026-12-09 | – | Security headers on every response (CSP report-only); scanned PDF receipts read with RapidOCR | [spec](docs/specs/headers-and-scanned-pdf.md), [ADR 0017](docs/adr/0017-security-headers.md) |
-| 2026-12-09 | – | Deploy check waits for the new image before trusting `/healthz` | [deploy guide](docs/deploy.md) |
+| 2026-12-09 | – | `HEAD` answered like `GET` (uptime monitors) | |
+| 2026-12-09 | #77 | Security headers on every response (CSP report-only); scanned PDF receipts read with RapidOCR | [spec](docs/specs/headers-and-scanned-pdf.md), [ADR 0017](docs/adr/0017-security-headers.md) |
+| 2026-12-09 | #76 | Deploy check waits for the new image before trusting `/healthz` | [deploy guide](docs/deploy.md) |
 | 2026-12-09 | #75 | Harden the Cloudflare deploy: login throttle per visitor, starting page, PDF support and leaner image, tested and verified deploy | [spec](docs/specs/cloudflare-hardening.md), [ADR 0016](docs/adr/0016-client-ip-from-cloudflare.md) |
 | 2026-12-07 | #74 | Remove the demo instance from the Cloudflare deploy | [ADR 0015](docs/adr/0015-remove-demo-instance.md) |
 | 2026-12-07 | #73 | Deploy on Cloudflare Containers (ADR 0014) | [spec](docs/specs/deploy-cloudflare-containers.md), [ADR 0014](docs/adr/0014-deploy-on-cloudflare-containers.md) |
@@ -25,6 +26,15 @@ details of a feature live in `docs/specs/`.
 | 2026-10-24 | #1–#12 | Version A: rule engine, MCP tools, claim-auditor skill; web simulation with OCR upload | |
 
 
+
+## 2026-12-09: HEAD requests
+
+### Fixed
+
+- `HEAD /login`, `HEAD /healthz` and every other `GET` page answered 405, so an uptime monitor probing with `HEAD`
+  reported a healthy site as down. A middleware in `web/reimburse_web/app.py` now answers `HEAD` as the same `GET`
+  (status and headers, repeated ones included, no body). It sits inside the security headers and outside the login
+  gate; routes with no `GET` still refuse it. Tests: `tests/test_web_head_requests.py`.
 ## 2026-12-09: security headers and scanned PDF receipts
 
 ### Added
