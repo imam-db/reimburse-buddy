@@ -275,8 +275,8 @@ Worker. On the VPS or locally leave it unset (the header would be client-control
 
 ### PDF receipts
 
-The image includes `poppler-utils`, so PDF uploads with a text layer (e-receipts, e-boarding passes) are read.
-Scanned PDFs still need Tesseract, which is not in the image and shows "Could not read this file".
+The image includes `poppler-utils`, so PDF uploads are read with or without a text layer: a text layer goes
+through `pdftotext`, a scanned PDF is rendered (pages 1-2) and read by RapidOCR.
 
 ### Cold start page
 

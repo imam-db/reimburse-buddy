@@ -11,3 +11,7 @@ demo.reimbursebuddy.my.id {
 	encode gzip
 	reverse_proxy 127.0.0.1:8001
 }
+
+# Other sites on this server (e.g. the Cek Rak Motul demo), one file per domain, installed by their own
+# deploy scripts. Keep this line so redeploying Reimburse Buddy does not drop them.
+import /etc/caddy/sites/*.caddy

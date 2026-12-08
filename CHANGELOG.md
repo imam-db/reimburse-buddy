@@ -5,6 +5,7 @@ details of a feature live in `docs/specs/`.
 
 | Date | PR | Change | Spec / ADR |
 |---|---|---|---|
+| 2026-12-09 | – | Security headers on every response (CSP report-only); scanned PDF receipts read with RapidOCR | [spec](docs/specs/headers-and-scanned-pdf.md), [ADR 0017](docs/adr/0017-security-headers.md) |
 | 2026-12-09 | – | Deploy check waits for the new image before trusting `/healthz` | [deploy guide](docs/deploy.md) |
 | 2026-12-09 | #75 | Harden the Cloudflare deploy: login throttle per visitor, starting page, PDF support and leaner image, tested and verified deploy | [spec](docs/specs/cloudflare-hardening.md), [ADR 0016](docs/adr/0016-client-ip-from-cloudflare.md) |
 | 2026-12-07 | #74 | Remove the demo instance from the Cloudflare deploy | [ADR 0015](docs/adr/0015-remove-demo-instance.md) |
@@ -23,6 +24,23 @@ details of a feature live in `docs/specs/`.
 | 2026-10-27 | #13–#30 | Version B: LangGraph agent, audit log, injection detection, plan confirmation, employee Q&A | |
 | 2026-10-24 | #1–#12 | Version A: rule engine, MCP tools, claim-auditor skill; web simulation with OCR upload | |
 
+
+## 2026-12-09: security headers and scanned PDF receipts
+
+### Added
+
+- `web/reimburse_web/security_headers.py` and an outermost HTTP middleware in `app.py`: every response, including
+  the login gate's redirects and 401/403 answers, `/healthz` and `/static/`, carries HSTS, `X-Frame-Options`,
+  `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` and a report-only CSP (ADR 0017). A header a
+  route sets itself is kept. Tests: `tests/test_web_security_headers.py`.
+- `RapidOCRExtractor` reads scanned PDFs: it renders pages 1-2 and runs RapidOCR on each page. Tests:
+  `tests/test_rapidocr_pdf.py`.
+
+### Changed
+
+- The "text layer has at least 3 words" rule is one helper, `pdf_text_layer`, used by the Tesseract and RapidOCR
+  paths. Tesseract behaviour is unchanged.
+- `docs/deploy.md`: PDFs with or without a text layer are read.
 
 ## 2026-12-09: deploy check waits for the new image
 
