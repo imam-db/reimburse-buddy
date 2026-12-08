@@ -85,26 +85,59 @@ jobs:
       - name: Type check
         run: npx tsc --noEmit
 
+      - name: Record the running container version
+        id: before
+        run: |
+          v=$(npx wrangler containers list --json | node deploy-json.js app version 0)
+          echo "version=${v:-0}" >> "$GITHUB_OUTPUT"
+          echo "container version before deploy: ${v:-0}"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
       - name: Deploy
         run: npx wrangler deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
-      - name: Verify the app answers
-        # A new image stays in "provisioning" for a few minutes and the Worker answers 503 meanwhile.
-        working-directory: .
+      - name: Verify the new image answers
+        # While a new image is "provisioning" the OLD container can still answer /healthz, so a plain health check
+        # could pass before the new image ever started. Wait for the rollout first, then require /healthz ok AND
+        # the running instance to be on the latest container version.
         shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BEFORE: ${{ steps.before.outputs.version }}
         run: |
-          status=000
-          for i in $(seq 1 24); do
-            body=$(curl -sS --max-time 30 -o /tmp/healthz.txt -w "%{http_code}" https://reimbursebuddy.my.id/healthz) && status=$body || status=000
-            if [ "$status" = "200" ] && [ "$(tr -d '[:space:]' < /tmp/healthz.txt)" = "ok" ]; then
-              echo "healthz ok (try $i)"
-              exit 0
-            fi
-            echo "try $i: HTTP $status, not ready yet"
+          j() { node deploy-json.js "$@"; }
+          list() { npx wrangler containers list --json; }
+          id=$(list | j app id "")
+
+          # 1. Rollout: up to 15 minutes. With no new image (Worker-only change) the version stays the same; then the
+          #    wait ends after 3 minutes once the state is no longer "provisioning".
+          for i in $(seq 1 60); do
+            a=$(list); v=$(j app version 0 <<<"$a"); s=$(j app state none <<<"$a")
+            echo "rollout check $i: version $v (before $BEFORE), state $s"
+            if [ "$s" != "provisioning" ] && { [ "$v" -gt "$BEFORE" ] || [ "$i" -ge 12 ]; }; then break; fi
             sleep 15
           done
-          echo "healthz did not answer ok within 6 minutes (last HTTP status: $status)"
+          if [ "$s" = "provisioning" ]; then echo "rollout did not finish within 15 minutes"; exit 1; fi
+          latest=$v
+
+          # 2. Health and version: up to 6 minutes. A request starts the container if it sleeps.
+          for i in $(seq 1 24); do
+            code=$(curl -sS --max-time 60 -o /tmp/healthz.txt -w "%{http_code}" https://reimbursebuddy.my.id/healthz) || code=000
+            inst=$(npx wrangler containers instances "$id" --json)
+            iv=$(j main version 0 <<<"$inst"); is=$(j main state none <<<"$inst")
+            echo "try $i: HTTP $code, instance version $iv state $is (latest $latest)"
+            if [ "$code" = "200" ] && [ "$(tr -d '[:space:]' < /tmp/healthz.txt)" = "ok" ] \
+               && [ "$iv" = "$latest" ] && [ "$is" = "running" ]; then
+              echo "new image is live and healthy"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "the latest image did not answer ok within 6 minutes"
           exit 1

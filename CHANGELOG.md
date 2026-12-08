@@ -5,8 +5,9 @@ details of a feature live in `docs/specs/`.
 
 | Date | PR | Change | Spec / ADR |
 |---|---|---|---|
-| 2026-12-09 | – | Harden the Cloudflare deploy: login throttle per visitor, starting page, PDF support and leaner image, tested and verified deploy | [spec](docs/specs/cloudflare-hardening.md), [ADR 0016](docs/adr/0016-client-ip-from-cloudflare.md) |
-| 2026-12-07 | – | Remove the demo instance from the Cloudflare deploy | [ADR 0015](docs/adr/0015-remove-demo-instance.md) |
+| 2026-12-09 | – | Deploy check waits for the new image before trusting `/healthz` | [deploy guide](docs/deploy.md) |
+| 2026-12-09 | #75 | Harden the Cloudflare deploy: login throttle per visitor, starting page, PDF support and leaner image, tested and verified deploy | [spec](docs/specs/cloudflare-hardening.md), [ADR 0016](docs/adr/0016-client-ip-from-cloudflare.md) |
+| 2026-12-07 | #74 | Remove the demo instance from the Cloudflare deploy | [ADR 0015](docs/adr/0015-remove-demo-instance.md) |
 | 2026-12-07 | #73 | Deploy on Cloudflare Containers (ADR 0014) | [spec](docs/specs/deploy-cloudflare-containers.md), [ADR 0014](docs/adr/0014-deploy-on-cloudflare-containers.md) |
 | 2026-11-07 | #71 | Durable logout: `revoked_sessions` table (migration 009) | |
 | 2026-11-07 | #70 | Upload quotas and expiry of unsubmitted drafts | |
@@ -22,6 +23,20 @@ details of a feature live in `docs/specs/`.
 | 2026-10-27 | #13–#30 | Version B: LangGraph agent, audit log, injection detection, plan confirmation, employee Q&A | |
 | 2026-10-24 | #1–#12 | Version A: rule engine, MCP tools, claim-auditor skill; web simulation with OCR upload | |
 
+
+## 2026-12-09: deploy check waits for the new image
+
+### Fixed
+
+- `.github/workflows/deploy-cloudflare.yml`: the verify step passed on its first try while the new image was still
+  provisioning, because the old container answered `/healthz`. It now records the container version before the
+  deploy, waits for the rollout (version up, state not `provisioning`), and passes only when `/healthz` is `ok` and
+  the running instance is on the latest version.
+
+### Added
+
+- `deploy/cloudflare/deploy-json.js`: reads `wrangler containers … --json` for that step (no `jq`).
+- `docs/deploy.md` C4: how the check works.
 ## 2026-12-09: harden the Cloudflare deploy (ADR 0016)
 
 ### Added
