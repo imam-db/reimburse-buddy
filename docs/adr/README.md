@@ -25,6 +25,7 @@ Status: `Proposed` (written, not yet agreed) → `Accepted` (agreed, work may st
 | [0014](0014-deploy-on-cloudflare-containers.md) | Deploy: the app and the demo on Cloudflare Containers | Accepted (demo part changed by 0015) |
 | [0015](0015-remove-demo-instance.md) | Remove the demo instance from the Cloudflare deploy | Accepted |
 | [0016](0016-client-ip-from-cloudflare.md) | Client address from `CF-Connecting-IP` behind the Cloudflare Worker | Accepted |
+| [0017](0017-security-headers.md) | Security headers on every response (CSP report-only) | Accepted |
 
 ## Template
 
