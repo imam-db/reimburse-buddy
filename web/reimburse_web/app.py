@@ -47,6 +47,7 @@ from .intake import router as intake_router
 from . import manager
 from .manager import router as manager_router
 from .labels import demo_role_note, label, person
+from .security_headers import add_security_headers
 from .plans import router as plans_router, startup_config_check, startup_sweep
 from .qa import portal_box, router as qa_router
 
@@ -147,6 +148,13 @@ async def require_demo_login(request: Request, call_next):
             auth.reset_current(token)
     finally:
         CURRENT_PATH.reset(path_token)
+
+
+# Registered after the login gate on purpose: Starlette runs the last registered middleware first, so this one is
+# outermost and also covers the gate's own redirects and 401/403 answers (ADR 0017).
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    return add_security_headers(await call_next(request))
 
 
 def review(cid: str) -> dict:

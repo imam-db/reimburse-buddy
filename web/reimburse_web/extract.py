@@ -233,6 +233,16 @@ def parse_text(text: str, line_conf: dict[int, float] | None = None, source: str
 
 
 # --- Tesseract ------------------------------------------------------------------
+def pdf_text_layer(path: Path) -> str | None:
+    """The PDF's text layer via pdftotext when it has at least 3 words of 3+ letters, else None (scanned PDF or
+    no pdftotext). Shared by the Tesseract and RapidOCR paths."""
+    if not shutil.which("pdftotext"):
+        return None
+    txt = subprocess.run(["pdftotext", "-layout", str(path), "-"], capture_output=True, text=True,
+                         timeout=30).stdout
+    return txt if len(re.findall(r"[A-Za-z]{3,}", txt)) >= 3 else None
+
+
 class TesseractExtractor:
     name = "ocr"
 
@@ -263,11 +273,9 @@ class TesseractExtractor:
     def extract(self, path: Path) -> Draft:
         try:
             if path.suffix.lower() == ".pdf":
-                if shutil.which("pdftotext"):
-                    txt = subprocess.run(["pdftotext", "-layout", str(path), "-"], capture_output=True, text=True,
-                                         timeout=30).stdout
-                    if len(re.findall(r"[A-Za-z]{3,}", txt)) >= 3:
-                        return parse_text(txt, None, "pdf_text")
+                txt = pdf_text_layer(path)
+                if txt is not None:
+                    return parse_text(txt, None, "pdf_text")
                 from pdf2image import convert_from_path
                 pages = convert_from_path(str(path), dpi=200, first_page=1, last_page=2,
                                           size=(None, PDF_RENDER_HEIGHT_PX), timeout=PDF_RENDER_TIMEOUT_S)
@@ -398,13 +406,10 @@ def rapidocr_available() -> bool:
 
 
 class RapidOCRExtractor:
-    """RapidOCR (PaddleOCR models on onnxruntime, CPU). PDFs with a text layer reuse the Tesseract path."""
+    """RapidOCR (PaddleOCR models on onnxruntime, CPU). PDFs: text layer through pdftotext, otherwise rendered pages through RapidOCR."""
 
     name = "rapidocr"
     _engine = None
-
-    def __init__(self):
-        self._pdf = TesseractExtractor()
 
     @classmethod
     def engine(cls):
@@ -415,10 +420,32 @@ class RapidOCRExtractor:
             cls._engine = RapidOCR()
         return cls._engine
 
+    def _extract_pdf(self, path: Path) -> Draft:
+        """Text layer first; otherwise render pages 1-2 and run RapidOCR on each page image."""
+        txt = pdf_text_layer(path)
+        if txt is not None:
+            return parse_text(txt, None, "pdf_text")
+        import numpy as np
+        from pdf2image import convert_from_path
+        pages = convert_from_path(str(path), dpi=200, first_page=1, last_page=2,
+                                  size=(None, PDF_RENDER_HEIGHT_PX), timeout=PDF_RENDER_TIMEOUT_S)
+        text, conf, off = "", {}, 0
+        for page in pages:
+            # RapidOCR treats a NumPy array as BGR (only PIL images and paths are converted from RGB)
+            arr = np.ascontiguousarray(np.array(page.convert("RGB"))[:, :, ::-1])
+            r = self.engine()(arr)
+            if not r.txts:
+                continue
+            t, c = boxes_to_lines(r.boxes, r.txts, r.scores)
+            conf.update({k + off: v for k, v in c.items()})
+            off += t.count("\n") + 1
+            text += t + "\n"
+        return parse_text(text, conf or None, "ocr")
+
     def extract(self, path: Path) -> Draft:
-        if path.suffix.lower() == ".pdf":
-            return self._pdf.extract(path)
         try:
+            if path.suffix.lower() == ".pdf":
+                return self._extract_pdf(path)
             check_pixels(path)  # RapidOCR decodes the file itself: refuse a pixel bomb from its header first
             r = self.engine()(str(path))
             if not r.txts:
