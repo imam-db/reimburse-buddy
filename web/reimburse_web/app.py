@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import ipaddress
 import json
 import logging
 import os
@@ -98,8 +99,19 @@ INVESTIGATOR = Investigator()
 
 # --- demo password gate ------------------------------------------------------------------
 def client_ip(request: Request) -> str:
-    """Rate-limit key. Behind a proxy every request shares one address, which only makes the limit
-    stricter; X-Forwarded-For is deliberately not trusted here."""
+    """Rate-limit key. By default behind a proxy every request shares one address, which only makes the limit
+    stricter; X-Forwarded-For is deliberately not trusted here.
+
+    With REIMBURSE_TRUST_CF_CONNECTING_IP=1 (only the Cloudflare Worker deployment, ADR 0016, where the Worker is
+    the only way to reach the app and sets the header itself) the CF-Connecting-IP header is used, if it parses as
+    an IPv4 or IPv6 address; a missing or malformed value falls back to the peer address."""
+    if os.environ.get("REIMBURSE_TRUST_CF_CONNECTING_IP") == "1":
+        value = request.headers.get("cf-connecting-ip", "").strip()
+        try:
+            ipaddress.ip_address(value)
+            return value
+        except ValueError:
+            pass
     return request.client.host if request.client else ""
 
 

@@ -1,7 +1,7 @@
 # Spec: hardening the Cloudflare deploy
 
 - Decisions: [ADR 0014](../adr/0014-deploy-on-cloudflare-containers.md), [ADR 0016](../adr/0016-client-ip-from-cloudflare.md)
-- Status: in progress
+- Status: implemented (pending merge and deploy)
 
 ## Goal
 

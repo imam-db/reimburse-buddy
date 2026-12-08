@@ -247,13 +247,33 @@ Optional: `APP_REIMBURSE_AUTH_DATABASE_URL`,
 
 ## C4. Deploy
 
-GitHub → Actions → **Deploy to Cloudflare** → *Run workflow*. It builds the image (Docker on the runner), pushes it
-and deploys the Worker with the container. The first build takes longest. After a deploy with a new image the
+GitHub → Actions → **Deploy to Cloudflare** → *Run workflow*. It first runs the root and agent test suites; only if both
+pass does it build the image (Docker on the runner), push it and deploy the Worker with the container. The last step
+requests `https://reimbursebuddy.my.id/healthz` every 15 seconds for up to 6 minutes and fails the job unless it
+answers `ok`. The first build takes longest. After a deploy with a new image the
 container shows **provisioning** in `npx wrangler containers list` for a few minutes, and the Worker answers 503
-until it is ready.
+until it is ready (the workflow's verify step waits for that).
 
 - A deploy restarts the container. **Agent runs in progress are lost**: deploy outside reviewing hours.
 - If a migration comes with the release, apply it to the production branch before running the workflow.
+
+### Client address and the login throttle (ADR 0016)
+
+`wrangler.jsonc` sets `APP_REIMBURSE_TRUST_CF_CONNECTING_IP=1`. The Worker forwards the visitor's `CF-Connecting-IP`
+and the app uses it as the key of the per-address login throttle, so one person's wrong passwords do not lock
+everyone out. Set this flag **only** in this setup: it is safe because the container is reachable only through the
+Worker. On the VPS or locally leave it unset (the header would be client-controlled).
+
+### PDF receipts
+
+The image includes `poppler-utils`, so PDF uploads with a text layer (e-receipts, e-boarding passes) are read.
+Scanned PDFs still need Tesseract, which is not in the image and shows "Could not read this file".
+
+### Cold start page
+
+The Worker waits up to 45 s for port 8080 (a cold start is about 20 s). If the container is still not ready, a
+browser navigation (GET/HEAD accepting HTML) gets a small Indonesian page "Aplikasi sedang disiapkan..." (503,
+`Retry-After: 5`, refreshes every 5 s); other requests get a plain-text 503.
 
 ## C5. Checks after deploy
 

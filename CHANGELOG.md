@@ -5,6 +5,7 @@ details of a feature live in `docs/specs/`.
 
 | Date | PR | Change | Spec / ADR |
 |---|---|---|---|
+| 2026-12-09 | – | Harden the Cloudflare deploy: login throttle per visitor, starting page, PDF support and leaner image, tested and verified deploy | [spec](docs/specs/cloudflare-hardening.md), [ADR 0016](docs/adr/0016-client-ip-from-cloudflare.md) |
 | 2026-12-07 | – | Remove the demo instance from the Cloudflare deploy | [ADR 0015](docs/adr/0015-remove-demo-instance.md) |
 | 2026-12-07 | #73 | Deploy on Cloudflare Containers (ADR 0014) | [spec](docs/specs/deploy-cloudflare-containers.md), [ADR 0014](docs/adr/0014-deploy-on-cloudflare-containers.md) |
 | 2026-11-07 | #71 | Durable logout: `revoked_sessions` table (migration 009) | |
@@ -20,6 +21,23 @@ details of a feature live in `docs/specs/`.
 | 2026-10-28 | #32–#40 | Three roles, email + password login, manager approval requests, plan store in Postgres, daily LLM budget | ADR [0001](docs/adr/0001-three-roles.md)–[0004](docs/adr/0004-seeding-employee-accounts.md) |
 | 2026-10-27 | #13–#30 | Version B: LangGraph agent, audit log, injection detection, plan confirmation, employee Q&A | |
 | 2026-10-24 | #1–#12 | Version A: rule engine, MCP tools, claim-auditor skill; web simulation with OCR upload | |
+
+## 2026-12-09: harden the Cloudflare deploy (ADR 0016)
+
+### Added
+
+- `REIMBURSE_TRUST_CF_CONNECTING_IP=1`: `client_ip()` uses a valid `CF-Connecting-IP`, so the login throttle is per
+  visitor. The Worker forwards the header from its own inbound request; set in `wrangler.jsonc` only.
+- A small Indonesian "starting" page (503, auto-refresh) for browser navigations while the container is cold.
+- Deploy workflow: root and agent tests run first; after `wrangler deploy` a verify step waits up to 6 minutes for
+  `/healthz` to answer `ok`.
+- Tests: `tests/test_web_client_ip.py`.
+
+### Changed
+
+- The Worker waits up to 45 s for port 8080 before giving up.
+- Image: root sync with `--no-dev --group web --group ocr --group rapidocr` (no test tools); `poppler-utils`
+  added so text-layer PDF uploads are read (scanned PDFs still need Tesseract).
 
 ## 2026-12-07: remove the demo instance (ADR 0015)
 
