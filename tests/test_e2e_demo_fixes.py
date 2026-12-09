@@ -165,8 +165,9 @@ def test_sticky_summary_is_one_line_and_the_rest_scrolls(client):
     line_text = visible_text(line)
     assert HERO in line_text and "Disetujui" in line_text and "tertunda" in line_text
     assert "Selidiki dengan agent" in line_text
-    assert "Mesin aturan" not in line_text and web.store.get_claim(HERO)["purpose"] not in line_text
-    assert web.store.get_claim(HERO)["purpose"] in rest
+    purpose = web.display_purpose(web.store.get_claim(HERO)["purpose"])
+    assert "Mesin aturan" not in line_text and purpose not in line_text
+    assert purpose in rest
     assert "Bukti terlampir" in rest and "id='needs-you'" in rest
     css = (web.STATIC_DIR / "app.css").read_text(encoding="utf-8")
     assert ".summary-line" in css and "--header-h" in css and "scroll-margin-top" in css
@@ -210,7 +211,7 @@ def test_reset_lives_in_a_closed_demo_tools_disclosure(client):
 
 def test_only_the_indonesian_footer_remains(client):
     html = client.get("/").text.split("<main", 1)[1]  # the meta description is not a footer
-    assert "Synthetic data" not in html and html.count("Data sintetis.") == 1
+    assert "Synthetic data" not in html and html.count("Data contoh.") == 1
     assert 'id="footer-note"' in html
 
 

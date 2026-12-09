@@ -1081,7 +1081,7 @@ def employee_claim(cid: str, request: Request = None, msg: str = "", item: str =
                      e(rupiah(res.claimed)), files_cell, f"<span class='tag {cls}'>{e(status)}</span>", add])
     body = f"""<p><a href="/employee">&larr; {e(label('ui_my_claims'))}</a></p>
 {ui.alert(core.flash_text(msg, _item_name(claim, item)), tone="success") if msg else ''}
-<p>{e(claim['purpose'])} &middot; {e(claim['trip']['destination'])} {core.date_html(claim['trip']['start_date'])} &rarr;
+<p>{e(core.display_purpose(claim['purpose']))} &middot; {e(claim['trip']['destination'])} {core.date_html(claim['trip']['start_date'])} &rarr;
 {core.date_html(claim['trip']['end_date'])}</p>
 {claim_summary(claim, claim["items"], states)}
 {ui.table([label('ui_col_item'), label('ui_col_date'), label('ui_col_claimed'), label('ui_col_files'),

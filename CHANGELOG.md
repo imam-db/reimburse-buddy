@@ -5,6 +5,7 @@ details of a feature live in `docs/specs/`.
 
 | Date | PR | Change | Spec / ADR |
 |---|---|---|---|
+| 2026-12-09 | – | UI package A: signed-in `/` goes to the role home, "Reimburse Buddy" brand with icon, no "(fictional)" on pages, time-saved box hidden in production | [spec](docs/specs/ui-paket-a-lepas-demo.md) |
 | 2026-12-09 | – | `HEAD` answered like `GET` (uptime monitors) | |
 | 2026-12-09 | #77 | Security headers on every response (CSP report-only); scanned PDF receipts read with RapidOCR | [spec](docs/specs/headers-and-scanned-pdf.md), [ADR 0017](docs/adr/0017-security-headers.md) |
 | 2026-12-09 | #76 | Deploy check waits for the new image before trusting `/healthz` | [deploy guide](docs/deploy.md) |
@@ -26,6 +27,19 @@ details of a feature live in `docs/specs/`.
 | 2026-10-24 | #1–#12 | Version A: rule engine, MCP tools, claim-auditor skill; web simulation with OCR upload | |
 
 
+
+## 2026-12-09: UI package A, drop the demo feel
+
+### Changed
+
+- `GET /` redirects (303) a signed-in user to `auth.home_for(role)`; with the login gate off the landing page stays.
+- The nav brand is the app icon (20 px, empty `alt`) plus "Reimburse Buddy"; the landing title is "Selamat datang di
+  Reimburse Buddy". CSS: `nav .brand` gap and `nav .brand img`.
+- `display_purpose()` in `web/reimburse_web/app.py` strips a trailing " (fictional)" from claim purposes shown on
+  pages. Audit pages and `data/*.json` keep the raw values.
+- The "Perkiraan waktu tersimpan" line and its assumption note on `/admin` render only outside production.
+- Meta description and footer (`ui_footer_note`: "Data contoh. Email dan pesan tidak dikirim sungguhan.") reworded.
+- Tests: `tests/test_web_ui_paket_a.py`; assertions on the old strings updated.
 
 ## 2026-12-09: HEAD requests
 

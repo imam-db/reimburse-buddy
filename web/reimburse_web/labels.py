@@ -540,7 +540,7 @@ LABELS = {
     "ui_file_not_accepted": "tidak diterima",
     "ui_msg_decisions_saved_counts": "Keputusan disimpan: {approved} disetujui, {rejected} ditolak.",
     "ui_demo_tools": "Alat demo",
-    "ui_footer_note": "Data sintetis. Tidak ada email atau pesan sungguhan yang dikirim.",
+    "ui_footer_note": "Data contoh. Email dan pesan tidak dikirim sungguhan.",
 }
 
 
