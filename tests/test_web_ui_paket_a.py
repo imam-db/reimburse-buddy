@@ -61,6 +61,7 @@ def test_display_purpose_strips_one_trailing_fictional():
 def test_claim_pages_show_no_fictional(open_client):
     assert "(fictional)" not in open_client.get("/employee").text
     assert "(fictional)" not in open_client.get(f"/admin/claims/{HERO}").text
+    assert "(fictional)" not in open_client.get(f"/employee/claims/{HERO}").text
 
 
 def test_time_saved_box_is_hidden_in_production(open_client, monkeypatch):
