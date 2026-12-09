@@ -35,14 +35,14 @@ def test_landing_page_explains_roles_and_links_the_demo_claim(client):
     r = client.get("/")
     assert r.status_code == 200
     html = r.text
-    assert "Selamat datang di reimburse-buddy" in html
+    assert "Selamat datang di Reimburse Buddy" in html
     assert re.search(r'<a href="/"[^>]*>Beranda</a>', html)
     assert '<a class="btn" href="/admin">Lihat triage finance</a>' in html
     assert f'<a class="btn" href="/admin/claims/{HERO}">Buka klaim contoh (Rina, Surabaya)</a>' in html
     assert "Coba tanya sebagai karyawan" not in html  # finance cannot open employee pages
     assert '<form method="post" action="/admin/reset">' in html
     assert "Reset demo" in html
-    assert "Data sintetis. Tidak ada email atau pesan sungguhan yang dikirim." in html
+    assert "Data contoh. Email dan pesan tidak dikirim sungguhan." in html
     assert "Finance" in html and "Karyawan" in html
 
 

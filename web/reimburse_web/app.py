@@ -322,7 +322,7 @@ def nav_html() -> str:
                    f'<b>{e(auth.reviewer_name(emp))}</b> ({e(users.ROLE_LABELS.get(role, role))})</span>'
                    f'<form method="post" action="/logout">'
                    f'<button type="submit" id="logout">{e(sign_out)}</button></form></div>')
-    return (f'<nav><a class="brand" href="{e(home)}">reimburse-buddy</a>'
+    return (f'<nav><a class="brand" href="{e(home)}"><img src="{ICON}" alt="" width="20" height="20">Reimburse Buddy</a>'
             f'<input type="checkbox" id="nav-toggle" class="nav-toggle">'
             f'<label for="nav-toggle" class="nav-toggle-label">'
             f'{e(label("ui_nav_menu"))} <span aria-hidden="true">▾</span></label>'
@@ -357,6 +357,11 @@ def demo_tools_bar() -> str:
             f'{e(label("ui_demo_tools"))}</span>{reset}</div>')
 
 
+def display_purpose(text: str) -> str:
+    """Strip one trailing " (fictional)" from a claim purpose or company name shown on a page (not audit pages)."""
+    return re.sub(r"\s*\(fictional\)\s*$", "", text or "", flags=re.IGNORECASE)
+
+
 def demo_banner() -> str:
     """ADR 0013: a thin strip on every page while the demo profile picker is on (never in production)."""
     if not auth.demo_profiles_enabled():
@@ -369,7 +374,7 @@ def page(title: str, body: str, status_code: int = 200) -> HTMLResponse:
     return HTMLResponse(f"""<!doctype html><html lang="id"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{escape(title)} · Reimburse Buddy</title>
-<meta name="description" content="Simulasi reimburse: triage finance, klaim karyawan, dan persetujuan rencana. Data sintetis.">
+<meta name="description" content="Reimburse Buddy: ajukan klaim perjalanan, unggah bukti, dan tinjau klaim di satu tempat.">
 <meta name="theme-color" content="#1a5fb4">
 <link rel="icon" href="{ICON}">
 <link rel="stylesheet" href="{STATIC_URL}"></head><body>
@@ -711,7 +716,10 @@ def demo_claim_id() -> str:
 
 
 @app.get("/", response_class=HTMLResponse)
-def index():
+def index(request: Request):
+    session = auth.session_of(request)
+    if session is not None:
+        return RedirectResponse(auth.home_for(session.role), status_code=303)
     cid = demo_claim_id()
     owner = next((c["employee_id"] for c in store.claims if c["id"] == cid), "EMP-001")
     first_name = person(store, owner).split()[0]
@@ -728,7 +736,7 @@ Semua angka dan keputusan tetap di tangan Anda.</p></div>
 <a class="btn" href="/employee/new">Kirim klaim sebagai karyawan</a>
 </p>
 {demo_tools}</div>"""
-    return page("Selamat datang di reimburse-buddy", body)
+    return page("Selamat datang di Reimburse Buddy", body)
 
 
 # --- employee side ------------------------------------------------------------
@@ -783,13 +791,13 @@ def employee_page(request: Request, msg: str = ""):
         n = needs[c["id"]]
         return status_tag(c["status"]) + (ui.badge(label("ui_n_need_action").format(n=n), "warn") if n else "")
 
-    rows = [[f"<a href='/employee/claims/{e(c['id'])}'>{e(c['id'])}</a>", e(c["purpose"]),
+    rows = [[f"<a href='/employee/claims/{e(c['id'])}'>{e(c['id'])}</a>", e(display_purpose(c["purpose"])),
              f"{e(c['trip']['destination'])} {date_html(c['trip']['start_date'])} "
              f"&rarr; {date_html(c['trip']['end_date'])}",
              e(rupiah(sum(Decimal(i["amount"]) for i in c["items"]))), status_cell(c)]
             for c in claims]
     cards = "".join(
-        f"<li class='claim-card'><div class='line1'><a href='/employee/claims/{e(c['id'])}'>{e(c['purpose'])}</a> "
+        f"<li class='claim-card'><div class='line1'><a href='/employee/claims/{e(c['id'])}'>{e(display_purpose(c['purpose']))}</a> "
         f"{status_cell(c)}</div>"
         f"<div class='line2'>{e(c['trip']['destination'])} {date_html(c['trip']['start_date'])} "
         f"&rarr; {date_html(c['trip']['end_date'])}</div>"
@@ -979,6 +987,10 @@ def admin(batch: str = BATCH, msg: str = ""):
                f'<span title="{e(c["employee_id"])}">{e(person(store, c["employee_id"]))}</span>',
                e(c.get("batch", "")), status_tag(c["status"])] for c in store.claims]
     est = t["time_saved_estimate"]
+    time_saved_html = "" if auth.is_production() else (
+        f"<p>{e(label('ui_time_saved'))}: {e(label('ui_minutes').format(n=est['minutes']))} "
+        f"<span class=\"tag warn\">{e(label('ui_estimate'))}</span> "
+        f"<span class=\"note\" id=\"time-assumption\">{e(label('ui_time_assumption').format(n=store.policy['triage']['manual_review_minutes_per_claim']))}</span></p>")
     summary = label("ui_triage_summary").format(claims=t["claims"], cleared=len(cleared),
                                                 exceptions=len(entries))
     new_claims = [c for c in store.claims if c.get("batch") == WEB_BATCH and c["status"] == "submitted"]
@@ -996,7 +1008,7 @@ def admin(batch: str = BATCH, msg: str = ""):
            ui.stat(label('ui_exceptions'), len(entries), tone='warn' if entries else ''),
            ui.stat(label('ui_held_money'), rupiah(held_total), tone='warn' if held_total else '')],
           id='triage-stats')}
-<div class="box"><p>{e(label('ui_time_saved'))}: {e(label('ui_minutes').format(n=est['minutes']))} <span class="tag warn">{e(label('ui_estimate'))}</span> <span class="note" id="time-assumption">{e(label('ui_time_assumption').format(n=store.policy['triage']['manual_review_minutes_per_claim']))}</span></p>
+<div class="box">{time_saved_html}
 <p class="note">{e(label('ui_triage_readonly'))}</p>
 <h3>{e(label('ui_cleared'))}</h3><p>{''.join(f'<span class=tag>{e(c)}</span>' for c in cleared) or '<span class=note>' + e(label('ui_cleared_none')) + '</span>'}</p>
 {f'''<form method="post" action="/admin/batch/approve"><input type="hidden" name="batch" value="{e(batch)}">{hidden}
@@ -1308,7 +1320,7 @@ def claim_detail(cid: str, request: Request, q: str = "", msg: str = ""):
 </div>
 <div class="summary-rest">
 <h2>{e(label('ui_rule_engine').format(decision=label(c.decision.value)))}</h2>
-<p class="note"><span title="{e(emp)}">{e(person(store, emp))}</span> &middot; {e(claim['purpose'])} &middot; {e(trip['destination'])}
+<p class="note"><span title="{e(emp)}">{e(person(store, emp))}</span> &middot; {e(display_purpose(claim['purpose']))} &middot; {e(trip['destination'])}
 {date_html(trip['start_date'])} &rarr; {date_html(trip['end_date'])}</p>
 <p class="note">{e(label('ui_engine_note'))} {e(label('ui_evidence_attached').format(evidence=', '.join(r['evidence']) or label('ui_none_attached')))}
 <a href="/admin/claims/{e(cid)}/audit">{e(label('ui_audit_link'))}</a></p>
