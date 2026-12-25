@@ -5,6 +5,7 @@ details of a feature live in `docs/specs/`.
 
 | Date | PR | Change | Spec / ADR |
 |---|---|---|---|
+| 2026-12-25 | – | Container memory from 4 GiB to 2 GiB, after measuring OCR and the agent | [ADR 0019](docs/adr/0019-container-memory-2-gib.md) |
 | 2026-12-25 | – | Opening page in the Worker: bots no longer start the container | [ADR 0018](docs/adr/0018-opening-page-before-the-container.md) |
 | 2026-12-09 | – | UI package A: signed-in `/` goes to the role home, "Reimburse Buddy" brand with icon, no "(fictional)" on pages, time-saved box hidden in production | [spec](docs/specs/ui-paket-a-lepas-demo.md) |
 | 2026-12-09 | – | `HEAD` answered like `GET` (uptime monitors) | |
@@ -28,6 +29,13 @@ details of a feature live in `docs/specs/`.
 | 2026-10-24 | #1–#12 | Version A: rule engine, MCP tools, claim-auditor skill; web simulation with OCR upload | |
 
 
+
+## 2026-12-25: container memory 2 GiB
+
+### Changed
+
+- `deploy/cloudflare/wrangler.jsonc`: a custom instance type with 2 GiB instead of `standard-1` (4 GiB); CPU and disk
+  are unchanged. The heaviest measured case, two 39 MP photos at once with an agent run waiting, peaked at 1.7 GiB.
 
 ## 2026-12-25: opening page before the container
 

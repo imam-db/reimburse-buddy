@@ -1,4 +1,4 @@
-// The gate in front of the container (ADR 0018). Every request that reaches the container starts it and keeps 4 GiB
+// The gate in front of the container (ADR 0018). Every request that reaches the container starts it and keeps 2 GiB
 // billed for `sleepAfter`, so requests that cannot come from a person using the app are answered here.
 // Not a login: the app still checks the signed session cookie itself. No Cloudflare imports, so `node --test` runs it.
 
