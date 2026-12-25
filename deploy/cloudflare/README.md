@@ -11,4 +11,7 @@ Environment variables reach the container from Worker values prefixed `APP_`; th
 ones are in `wrangler.jsonc` `vars`; secrets are set with `npx wrangler secret put APP_NAME`. The expected names
 are the list at the top of `src/index.ts`.
 
-Local type check: `npm ci && npx tsc --noEmit`.
+`src/gate.ts` answers visitors without a session, so bots do not start the container
+(`docs/adr/0018-opening-page-before-the-container.md`).
+
+Local checks: `npm ci && npx tsc --noEmit && npm test` (Node 22.18 or later).
