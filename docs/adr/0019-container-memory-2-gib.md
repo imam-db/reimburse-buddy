@@ -1,6 +1,6 @@
 # 0019. The container gets 2 GiB of memory
 
-- Status: Accepted
+- Status: Superseded by [0020](0020-container-1-gib-shrunk-photos.md) (Cloudflare rejected the size)
 - Date: 2026-12-25
 - Changes: [0014](0014-deploy-on-cloudflare-containers.md) section 1, the instance type only. The rest of 0014 stays.
 

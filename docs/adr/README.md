@@ -27,7 +27,8 @@ Status: `Proposed` (written, not yet agreed) → `Accepted` (agreed, work may st
 | [0016](0016-client-ip-from-cloudflare.md) | Client address from `CF-Connecting-IP` behind the Cloudflare Worker | Accepted |
 | [0017](0017-security-headers.md) | Security headers on every response (CSP report-only) | Accepted |
 | [0018](0018-opening-page-before-the-container.md) | An opening page in the Worker, before the container starts | Accepted |
-| [0019](0019-container-memory-2-gib.md) | The container gets 2 GiB of memory | Accepted |
+| [0019](0019-container-memory-2-gib.md) | The container gets 2 GiB of memory | Superseded by 0020 |
+| [0020](0020-container-1-gib-shrunk-photos.md) | The container gets 1 GiB, and photos are shrunk before OCR | Accepted |
 
 ## Template
 

@@ -26,6 +26,8 @@ from typing import Protocol
 OCR_TIMEOUT_S = 60
 PDF_RENDER_TIMEOUT_S = 60
 PDF_RENDER_HEIGHT_PX = 2400  # about A4 at 200 dpi; an oversized page is scaled down instead of rendered in full
+OCR_MAX_SIDE_PX = 2000  # RapidOCR's own max_side_len
+OCR_MAX_PIXELS = 2_000_000  # its memory and time grow with the area; a long, narrow receipt keeps its full height
 MAX_IMAGE_PIXELS = 40_000_000  # Pillow refuses (DecompressionBombError) above twice this
 
 def check_pixels(path: Path) -> None:
@@ -34,6 +36,26 @@ def check_pixels(path: Path) -> None:
     with Image.open(path) as img:
         if img.width * img.height > MAX_IMAGE_PIXELS:
             raise ValueError(f"image too large ({img.width}x{img.height})")
+
+
+def shrink_for_ocr(img):
+    """Shrink a PIL image in place to at most OCR_MAX_SIDE_PX and OCR_MAX_PIXELS, keeping its shape; never enlarges."""
+    scale = min(1, OCR_MAX_SIDE_PX / max(img.size), (OCR_MAX_PIXELS / (img.width * img.height)) ** 0.5)
+    if scale < 1:
+        img.thumbnail((int(img.width * scale), int(img.height * scale)))
+    return img
+
+
+def load_photo(path: Path):
+    """The photo as an upright PIL image, small enough for OCR.
+
+    RapidOCR shrinks large images itself, but only after decoding the full photo and keeping it for the whole run.
+    A JPEG is decoded at a reduced size here (`draft`), so a 40 MP photo never sits in memory in full."""
+    from PIL import Image, ImageOps
+    with Image.open(path) as img:
+        img.draft(None, (OCR_MAX_SIDE_PX, OCR_MAX_SIDE_PX))  # JPEG only, a no-op for other formats
+        photo = img if img.mode in ("RGB", "RGBA", "L") else img.convert("RGB")
+        return ImageOps.exif_transpose(shrink_for_ocr(photo))
 
 
 DOC_TYPES = ("hotel_receipt", "taxi_receipt", "meal_receipt", "flight_receipt", "boarding_pass", "other")
@@ -417,7 +439,9 @@ class RapidOCRExtractor:
             import logging
             from rapidocr import RapidOCR
             logging.getLogger("RapidOCR").setLevel(logging.WARNING)
-            cls._engine = RapidOCR()
+            # One thread: on the container's 1/4 vCPU more threads only wait for each other (ADR 0020).
+            cls._engine = RapidOCR(params={"EngineConfig.onnxruntime.intra_op_num_threads": 1,
+                                           "EngineConfig.onnxruntime.inter_op_num_threads": 1})
         return cls._engine
 
     def _extract_pdf(self, path: Path) -> Draft:
@@ -432,7 +456,7 @@ class RapidOCRExtractor:
         text, conf, off = "", {}, 0
         for page in pages:
             # RapidOCR treats a NumPy array as BGR (only PIL images and paths are converted from RGB)
-            arr = np.ascontiguousarray(np.array(page.convert("RGB"))[:, :, ::-1])
+            arr = np.ascontiguousarray(np.array(shrink_for_ocr(page.convert("RGB")))[:, :, ::-1])
             r = self.engine()(arr)
             if not r.txts:
                 continue
@@ -446,8 +470,8 @@ class RapidOCRExtractor:
         try:
             if path.suffix.lower() == ".pdf":
                 return self._extract_pdf(path)
-            check_pixels(path)  # RapidOCR decodes the file itself: refuse a pixel bomb from its header first
-            r = self.engine()(str(path))
+            check_pixels(path)  # refuse a pixel bomb from its header, before decoding
+            r = self.engine()(load_photo(path))
             if not r.txts:
                 return parse_text("", None, "ocr")
             return parse_text(*boxes_to_lines(r.boxes, r.txts, r.scores), "ocr")

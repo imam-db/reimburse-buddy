@@ -45,7 +45,7 @@ from agent runs that are in progress at that moment.
 
 - `deploy/cloudflare/` with `wrangler.jsonc`, `package.json` (`@cloudflare/containers`), `src/index.ts`.
 - Two classes, `AppContainer` and `DemoContainer`, both from the same image, `defaultPort = 8080`,
-  `sleepAfter = "45m"`, `max_instances: 1`, `instance_type: "standard-1"` (since ADR 0019: 1/2 vCPU, 2 GiB, 8 GB).
+  `sleepAfter = "45m"`, `max_instances: 1`, `instance_type: "standard-1"` (since ADR 0020: `basic`, 1/4 vCPU, 1 GiB, 4 GB).
 - Each class passes its environment to the container: the non-secret values from `vars` and the secrets from Worker
   secrets. The two classes take their values from separate prefixed names (for example `APP_…` and `DEMO_…`), so
   the demo never receives a production secret.

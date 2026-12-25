@@ -19,8 +19,8 @@
       "class_name": "AppContainer",
       "image": "../../Dockerfile",
       "image_build_context": "../..",
-      // standard-1 with half the memory (ADR 0019: measured peak 1.7 GiB).
-      "instance_type": { "vcpu": 0.5, "memory_mib": 2048, "disk_mb": 8000 },
+      // 1/4 vCPU, 1 GiB, 4 GB disk. Fits because photos are shrunk before OCR and read one at a time (ADR 0020).
+      "instance_type": "basic",
       "max_instances": 1
     }
   ],
