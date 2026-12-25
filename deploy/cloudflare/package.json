@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "test": "node --test test/gate.test.ts",
     "deploy": "wrangler deploy"
   },
   "dependencies": {

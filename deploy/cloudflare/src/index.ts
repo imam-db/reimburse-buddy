@@ -1,7 +1,8 @@
 // Worker in front of the Reimburse Buddy container (ADR 0014; the demo container was removed by ADR 0015). No
-// application logic: it checks the Host, starts the container if it sleeps, waits for port 8080 and forwards the
-// request unchanged.
+// application logic: it checks the Host, answers visitors who have not opened the app yet (gate.ts, ADR 0018), starts
+// the container if it sleeps, waits for port 8080 and forwards the request unchanged.
 import { Container, getContainer } from "@cloudflare/containers";
+import { gate } from "./gate";
 
 const PORT = 8080;
 const INSTANCE = "main"; // one fixed name per class: each instance is a singleton (max_instances: 1)
@@ -129,6 +130,8 @@ export default {
     } else {
       return new Response("Not found", { status: 404 });
     }
+    const answer = await gate(request);
+    if (answer) return answer;
     try {
       // Starts the container if it is asleep and returns once port 8080 accepts connections.
       await stub.startAndWaitForPorts(PORT, { portReadyTimeoutMS: 45_000 });

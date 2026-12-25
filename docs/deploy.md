@@ -257,7 +257,7 @@ image, not just any answer:
 
 1. it waits (up to 15 minutes) until the application's version is higher than before the deploy and its state is no
    longer `provisioning` (with no new image, after 3 minutes);
-2. it then requests `https://reimbursebuddy.my.id/healthz` every 15 seconds for up to 6 minutes and passes only when
+2. it then requests `https://reimbursebuddy.my.id/healthz` (with the cookie `rb_open=1`) every 15 seconds for up to 6 minutes and passes only when
    the answer is `ok` **and** the running instance `main` is on that latest version.
 
 The JSON from `wrangler containers list|instances --json` is read by `deploy/cloudflare/deploy-json.js` (no `jq`
@@ -278,6 +278,12 @@ Worker. On the VPS or locally leave it unset (the header would be client-control
 The image includes `poppler-utils`, so PDF uploads are read with or without a text layer: a text layer goes
 through `pdftotext`, a scanned PDF is rendered (pages 1-2) and read by RapidOCR.
 
+### Opening page (ADR 0018)
+
+The Worker answers visitors without a session itself, so bots do not start the container. They get a page with a
+"Masuk" button; the button sets the cookie `rb_open` for 12 hours and leads to `/login`. To reach the app with `curl`,
+send that cookie: `curl -b rb_open=1 ...`.
+
 ### Cold start page
 
 The Worker waits up to 45 s for port 8080 (a cold start is about 20 s). If the container is still not ready, a
@@ -289,7 +295,9 @@ browser navigation (GET/HEAD accepting HTML) gets a small Indonesian page "Aplik
 Logs: `npx wrangler tail` in `deploy/cloudflare`. A local DNS cache may still point at the VPS for a while: check
 which address answered (`curl -w "%{remote_ip}"`), or force a Cloudflare address with `--resolve`.
 
-- `curl -fsS https://reimbursebuddy.my.id/healthz` answers `ok`;
+- `curl -fsS -b rb_open=1 https://reimbursebuddy.my.id/healthz` answers `ok`; without the cookie the Worker answers
+  `worker up, app not checked` and the container stays asleep;
+- a private browser window shows the opening page, and "Masuk" leads to the login card;
 - the browser checks of section 5 for the app (login card, one upload, one agent investigation);
 - **restart test**: run the workflow again (or wait 45 minutes idle), then: the uploaded file still opens, the
   claim and plan are still there, and today's spent LLM budget is unchanged;

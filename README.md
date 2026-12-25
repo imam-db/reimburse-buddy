@@ -247,7 +247,8 @@ decisions stay with finance.
   written to the audit log as `access_denied` (`run_id=auth`, actor `system`,
   `payload.reason=bad_credentials`), one event per IP and minute, without the email, password or IP.
 - `next=` only accepts a local path, so the form cannot be used as an open redirect.
-- `GET /healthz` answers `ok` without touching the audit log, the store or the LLM.
+- `GET /healthz` answers `ok` without touching the audit log, the store or the LLM. On Cloudflare the Worker answers
+  it instead unless the cookie `rb_open=1` is sent (ADR 0018).
 - Outside production the gate is on only when a user DSN is set (`REIMBURSE_AUTH_DATABASE_URL`, else
   `REIMBURSE_AUDIT_DATABASE_URL`); otherwise it is off, so local runs and the test suite behave as
   before. In production a missing DSN, an unreachable database or an unset

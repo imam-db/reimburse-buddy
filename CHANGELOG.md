@@ -5,6 +5,7 @@ details of a feature live in `docs/specs/`.
 
 | Date | PR | Change | Spec / ADR |
 |---|---|---|---|
+| 2026-12-25 | – | Opening page in the Worker: bots no longer start the container | [ADR 0018](docs/adr/0018-opening-page-before-the-container.md) |
 | 2026-12-09 | – | UI package A: signed-in `/` goes to the role home, "Reimburse Buddy" brand with icon, no "(fictional)" on pages, time-saved box hidden in production | [spec](docs/specs/ui-paket-a-lepas-demo.md) |
 | 2026-12-09 | – | `HEAD` answered like `GET` (uptime monitors) | |
 | 2026-12-09 | #77 | Security headers on every response (CSP report-only); scanned PDF receipts read with RapidOCR | [spec](docs/specs/headers-and-scanned-pdf.md), [ADR 0017](docs/adr/0017-security-headers.md) |
@@ -27,6 +28,19 @@ details of a feature live in `docs/specs/`.
 | 2026-10-24 | #1–#12 | Version A: rule engine, MCP tools, claim-auditor skill; web simulation with OCR upload | |
 
 
+
+## 2026-12-25: opening page before the container
+
+### Added
+
+- `deploy/cloudflare/src/gate.ts`: a visitor without a session gets an opening page with a "Masuk" button from the
+  Worker. The container starts only after the button, or for a request with a session cookie. Other paths get 404,
+  `/robots.txt` disallows crawling, and `http://` goes to `https://`.
+- Worker tests (`npm test` in `deploy/cloudflare`), also run by the deploy workflow.
+
+### Changed
+
+- `/healthz` without the cookie `rb_open=1` is answered by the Worker; the deploy check sends the cookie.
 
 ## 2026-12-09: UI package A, drop the demo feel
 
