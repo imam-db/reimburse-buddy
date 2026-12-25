@@ -5,7 +5,8 @@ details of a feature live in `docs/specs/`.
 
 | Date | PR | Change | Spec / ADR |
 |---|---|---|---|
-| 2026-12-25 | – | Container memory from 4 GiB to 2 GiB, after measuring OCR and the agent | [ADR 0019](docs/adr/0019-container-memory-2-gib.md) |
+| 2026-12-25 | – | Container 1 GiB (`basic`); photos shrunk before OCR and read one at a time | [ADR 0020](docs/adr/0020-container-1-gib-shrunk-photos.md) |
+| 2026-12-25 | #81 | Container memory from 4 GiB to 2 GiB, after measuring OCR and the agent | [ADR 0019](docs/adr/0019-container-memory-2-gib.md) |
 | 2026-12-25 | – | Opening page in the Worker: bots no longer start the container | [ADR 0018](docs/adr/0018-opening-page-before-the-container.md) |
 | 2026-12-09 | – | UI package A: signed-in `/` goes to the role home, "Reimburse Buddy" brand with icon, no "(fictional)" on pages, time-saved box hidden in production | [spec](docs/specs/ui-paket-a-lepas-demo.md) |
 | 2026-12-09 | – | `HEAD` answered like `GET` (uptime monitors) | |
@@ -29,6 +30,19 @@ details of a feature live in `docs/specs/`.
 | 2026-10-24 | #1–#12 | Version A: rule engine, MCP tools, claim-auditor skill; web simulation with OCR upload | |
 
 
+
+## 2026-12-25: container 1 GiB, smaller photos for OCR
+
+### Changed
+
+- Receipt photos and scanned PDF pages are shrunk to at most 2000 px and 2 megapixels before RapidOCR reads them, one
+  file at a time and with one OCR thread. A 12 MP photo now peaks at about 560 MiB instead of 860 MiB.
+- `deploy/cloudflare/wrangler.jsonc`: instance type `basic` (1/4 vCPU, 1 GiB). Reading a receipt and starting the agent
+  are slower, one to two minutes.
+
+### Fixed
+
+- Cloudflare rejected the 2 GiB size below at deploy; it never ran in production.
 
 ## 2026-12-25: container memory 2 GiB
 

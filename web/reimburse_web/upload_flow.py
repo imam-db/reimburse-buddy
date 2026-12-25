@@ -84,8 +84,8 @@ def _file_entry(stored: str, name: str, draft: Draft, sha256: str = "") -> dict:
             "doc_type_source": j["fields"]["doc_type"]["source"], "error": j["error"]}
 
 
-# At most two extractions at once: OCR and PDF rendering are CPU-heavy and run off the event loop.
-_EXTRACT_SLOTS = asyncio.Semaphore(2)
+# One extraction at a time: the container has 1 GiB and 1/4 vCPU (ADR 0020). It runs off the event loop.
+_EXTRACT_SLOTS = asyncio.Semaphore(1)
 
 
 async def _read_checked(upload: UploadFile) -> tuple[bytes, str]:

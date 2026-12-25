@@ -317,5 +317,5 @@ A container that refuses to start (for example `APP_ENV=prod` without a budget) 
 4. **Rollback**: remove the custom domain from the Worker in the dashboard, put the A record back to the VPS IP,
    and `sudo systemctl start reimburse-app`.
 
-Cost note: Workers Paid is $5/month; the container (2 GiB, ADR 0019) costs roughly $14/month in memory and disk if it
+Cost note: Workers Paid is $5/month; the container (1 GiB, ADR 0020) costs roughly $7/month in memory and disk if it
 never sleeps, much less if it sleeps most of the day.
